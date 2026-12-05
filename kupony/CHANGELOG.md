@@ -1,3 +1,7 @@
+# 0.0.4
+
+- Zmiana nazwy aplikacji na kupON w interfejsie, logo i Home Assistant.
+
 # 0.0.3
 
 - Dodanie ikony i logo aplikacji wyświetlanych w sklepie oraz na karcie aplikacji Home Assistant.

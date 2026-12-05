@@ -27,7 +27,7 @@ let currentCoupon: Coupon | undefined;
 let lastDate = localDate();
 const app = $('#app');
 app.innerHTML = `
-<div class="shell"><main><header class="topbar"><div class="topbar-inner"><a href="./" class="brand" aria-label="Kupony — strona główna">${icon('ticket')}<span>kupony<span class="brand-dot">.</span></span></a><div class="topbar-actions"><button class="icon-button" id="theme-toggle" data-action="theme"></button><button class="icon-button" data-action="export" title="Eksportuj kopię kuponów" aria-label="Eksportuj kopię kuponów">${icon('download')}</button></div></div></header>
+<div class="shell"><main><header class="topbar"><div class="topbar-inner"><a href="./" class="brand" aria-label="kupON — strona główna">${icon('ticket')}<span>kup<span class="brand-dot">ON</span></span></a><div class="topbar-actions"><button class="icon-button" id="theme-toggle" data-action="theme"></button><button class="icon-button" data-action="export" title="Eksportuj kopię kuponów" aria-label="Eksportuj kopię kuponów">${icon('download')}</button></div></div></header>
 <section class="page"><div class="page-heading"><div><div class="eyebrow">MNIEJ PAPIERU. WIĘCEJ OSZCZĘDNOŚCI.</div><h1>Moje kupony<span>.</span></h1><p>Dobry rabat zawsze pod ręką.</p></div><button class="primary desktop-add" data-action="scan">${icon('plus')} Dodaj kupon</button></div>
 <div id="stats" class="stats"></div>
 <div class="wallet-heading"><h2>Twój portfel</h2><button class="text-button" data-action="manual">Dodaj ręcznie ${icon('plus')}</button></div>

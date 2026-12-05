@@ -158,5 +158,5 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == '__main__':
     init_db()
     server = ThreadingHTTPServer((os.environ.get('HOST', '127.0.0.1'), int(os.environ.get('PORT', '8099'))), Handler)
-    print(f'Kupony listening on {server.server_address}', flush=True)
+    print(f'kupON listening on {server.server_address}', flush=True)
     server.serve_forever()

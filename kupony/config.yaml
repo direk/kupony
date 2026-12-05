@@ -1,5 +1,5 @@
-name: Kupony
-version: "0.0.3"
+name: kupON
+version: "0.0.4"
 slug: kupony
 url: "https://github.com/direk/kupony"
 description: "Twój portfel papierowych kuponów — skanowanie, terminy i kody przy kasie"
@@ -12,7 +12,7 @@ boot: auto
 ingress: true
 ingress_port: 8099
 panel_icon: mdi:ticket-percent-outline
-panel_title: Kupony
+panel_title: kupON
 hassio_api: false
 homeassistant_api: false
 options: {}

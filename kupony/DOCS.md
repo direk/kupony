@@ -1,10 +1,10 @@
-# Kupony dla Home Assistant
+# kupON dla Home Assistant
 
 Lokalny portfel papierowych kuponów, zaprojektowany przede wszystkim na telefon. Działa też na komputerze. Aplikacja dla Home Assistant OS, dostępna do instalacji bezpośrednio z tego repozytorium.
 
-**Wersja 0.0.3 · aarch64 / amd64**
+**Wersja 0.0.4 · aarch64 / amd64**
 
-[![Dodaj repozytorium Kupony do Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fdirek%2Fkupony)
+[![Dodaj repozytorium kupON do Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fdirek%2Fkupony)
 
 [![Sprawdzenia](https://github.com/direk/kupony/actions/workflows/checks.yml/badge.svg)](https://github.com/direk/kupony/actions/workflows/checks.yml)
 
@@ -31,7 +31,7 @@ Opis, rabat i terminy wpisuje się ręcznie z papierowego kuponu. Aplikacja odcz
 ## Instalacja w Home Assistant OS
 
 1. Kliknij powyższy przycisk **Add app repository to My Home Assistant**. Jeśli używasz My Home Assistant pierwszy raz, wskaż adres swojej instancji, a następnie potwierdź dodanie repozytorium.
-2. Otwórz **Ustawienia → Aplikacje / Apps → Zainstaluj aplikację**. W sekcji **Kupony — aplikacje Home Assistant** wybierz **Kupony**, a następnie **Zainstaluj**. Pierwsze budowanie potrzebuje internetu i może potrwać kilka minut.
+2. Otwórz **Ustawienia → Aplikacje / Apps → Zainstaluj aplikację**. W sekcji **kupON — aplikacje Home Assistant** wybierz **kupON**, a następnie **Zainstaluj**. Pierwsze budowanie potrzebuje internetu i może potrwać kilka minut.
 3. Wybierz **Uruchom**, włącz **Uruchamianie przy starcie** i **Pokaż na pasku bocznym**, a następnie **Otwórz interfejs WWW**.
 4. Na telefonie otwórz Home Assistant przez **HTTPS**, pozwól na dostęp do aparatu i zeskanuj pierwszy kupon. Jeśli widok osadzony lub aplikacja mobilna blokuje kamerę, spróbuj przeglądarki telefonu albo odczytu ze zdjęcia.
 
@@ -70,7 +70,7 @@ Aplikacja potrzebuje połączenia z Home Assistant podczas używania; nie jest p
 
 ## Kopie zapasowe
 
-Uwzględnij aplikację **Kupony** w kopii zapasowej Home Assistant. Zawiera ona katalog `/data` wraz z bazą. Ikona pobierania w prawym górnym rogu dodatkowo eksportuje czytelny plik JSON, który zawiera również kody — przechowuj go prywatnie.
+Uwzględnij aplikację **kupON** w kopii zapasowej Home Assistant. Zawiera ona katalog `/data` wraz z bazą. Ikona pobierania w prawym górnym rogu dodatkowo eksportuje czytelny plik JSON, który zawiera również kody — przechowuj go prywatnie.
 
 ## Uruchomienie na komputerze
 
@@ -83,7 +83,7 @@ npm run build
 python3 server/server.py
 ```
 
-Otwórz http://127.0.0.3:8099. Dane trafiają do `kupony/.local-data`. Serwer lokalny domyślnie nasłuchuje wyłącznie na tym komputerze. W aplikacji Docker ustawia tryb Ingress i katalog `/data`.
+Otwórz http://127.0.0.1:8099. Dane trafiają do `kupony/.local-data`. Serwer lokalny domyślnie nasłuchuje wyłącznie na tym komputerze. W aplikacji Docker ustawia tryb Ingress i katalog `/data`.
 
 Podczas pracy nad interfejsem uruchom dodatkowo `npm run dev`. Vite przekazuje zapytania do lokalnego serwera na porcie 8099.
 
