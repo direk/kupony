@@ -5,6 +5,8 @@ import { formats, status, daysLeft, localDate, type Coupon } from './model';
 import './style.css';
 
 const icons: Record<string, string> = {
+ sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',
+ moon: '<path d="M20.5 13A9 9 0 0 1 11 3.5 9 9 0 1 0 20.5 13Z"/>',
  ticket: '<path d="M4 5h16v5a2 2 0 0 0 0 4v5H4v-5a2 2 0 0 0 0-4V5Z"/><path d="M15 5v2m0 3v1m0 3v1m0 3v1M7 9h4m-4 6h4"/>',
  scan: '<path d="M8 3H3v5m13-5h5v5M3 16v5h5m8 0h5v-5M7 7v10m3-10v10m4-10v10m3-10v10"/>',
  plus: '<path d="M12 5v14M5 12h14"/>', search: '<circle cx="10.8" cy="10.8" r="7"/><path d="m16 16 5 5"/>',
@@ -25,8 +27,7 @@ let currentCoupon: Coupon | undefined;
 let lastDate = localDate();
 const app = $('#app');
 app.innerHTML = `
-<div class="shell"><aside class="sidebar"><a href="./" class="brand">${icon('ticket')}<span>kupony<span class="brand-dot">.</span></span></a><p class="sidebar-label">TWÓJ PORTFEL RABATÓW</p><nav><button class="nav-item selected" data-action="wallet">${icon('ticket')} Moje kupony</button><button class="nav-item" data-action="scan">${icon('scan')} Skanuj kupon</button></nav><div class="sidebar-bottom"><span class="connection-dot"></span> Lokalnie w Home Assistant<small>Twoje kupony, pod ręką.</small></div></aside>
-<main><header class="topbar"><span class="mobile-brand">${icon('ticket')} kupony.</span><span class="breadcrumb">Twój portfel <span>/</span> Moje kupony</span><button class="icon-button" data-action="export" title="Eksportuj kopię kuponów" aria-label="Eksportuj kopię kuponów">${icon('download')}</button></header>
+<div class="shell"><main><header class="topbar"><div class="topbar-inner"><a href="./" class="brand" aria-label="Kupony — strona główna">${icon('ticket')}<span>kupony<span class="brand-dot">.</span></span></a><div class="topbar-actions"><button class="icon-button" id="theme-toggle" data-action="theme"></button><button class="icon-button" data-action="export" title="Eksportuj kopię kuponów" aria-label="Eksportuj kopię kuponów">${icon('download')}</button></div></div></header>
 <section class="page"><div class="page-heading"><div><div class="eyebrow">MNIEJ PAPIERU. WIĘCEJ OSZCZĘDNOŚCI.</div><h1>Moje kupony<span>.</span></h1><p>Dobry rabat zawsze pod ręką.</p></div><button class="primary desktop-add" data-action="scan">${icon('plus')} Dodaj kupon</button></div>
 <div id="stats" class="stats"></div>
 <div class="wallet-heading"><h2>Twój portfel</h2><button class="text-button" data-action="manual">Dodaj ręcznie ${icon('plus')}</button></div>
@@ -36,6 +37,23 @@ app.innerHTML = `
 <footer class="page-footer">${icon('ticket')} Papier zostaw w domu. Rabaty weź ze sobą.</footer></section></main></div>
 <button class="primary floating-add" data-action="scan">${icon('scan')} Dodaj kupon</button>
 <dialog id="modal"><div id="modal-content"></div></dialog><div id="toast" role="status" class="toast" hidden></div>`;
+
+function updateThemeButton() {
+  const dark = document.documentElement.dataset.theme !== 'light';
+  const button = $('#theme-toggle');
+  const label = dark ? 'Włącz tryb jasny' : 'Włącz tryb ciemny';
+  button.innerHTML = icon(dark ? 'sun' : 'moon');
+  button.setAttribute('aria-label', label);
+  button.title = label;
+  document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!.content = dark ? '#13121a' : '#f6f7f9';
+}
+function toggleTheme() {
+  const theme = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+  document.documentElement.dataset.theme = theme;
+  try { localStorage.setItem('kupony-theme', theme); } catch { /* The theme still works if browser storage is blocked. */ }
+  updateThemeButton();
+}
+updateThemeButton();
 
 async function api(path = '', method = 'GET', data?: unknown) {
   const response = await fetch(`./api/coupons${path}`, { method, headers: { 'Content-Type': 'application/json', 'X-Kupony-Request': '1' }, body: data === undefined ? undefined : JSON.stringify(data) });
@@ -184,7 +202,7 @@ document.addEventListener('click', event => {
   const action = target.dataset.action;
   if (action === 'scan') scanCoupon(); if (action === 'manual') editCoupon(); if (action === 'close') closeModal();
   if (action === 'retry') void load(); if (action === 'export') exportCoupons();
-  if (action === 'wallet') { activeFilter = 'active'; document.querySelectorAll('[data-filter]').forEach(el => el.classList.toggle('active', (el as HTMLElement).dataset.filter === activeFilter)); render(); }
+  if (action === 'theme') toggleTheme();
   if (target.dataset.filter) { activeFilter = target.dataset.filter; document.querySelectorAll('[data-filter]').forEach(el => el.classList.toggle('active', el === target)); render(); }
   const id = target.dataset.show || target.dataset.edit; const c = coupons.find(c => c.id === id);
   if (c) { if (target.dataset.show) void showCoupon(c); else editCoupon(c); }

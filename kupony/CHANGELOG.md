@@ -1,3 +1,9 @@
+# 0.0.2
+
+- Usunięcie lewego menu i breadcrumbs, logo i nazwa na górnej belce.
+- Domyślny tryb ciemny oraz przełącznik motywu z zapamiętywaniem wyboru na urządzeniu.
+- Ciemny motyw formularzy, filtrów i okien; kod przy kasie nadal na białym tle.
+
 # 0.0.1
 
 Pierwsza wersja: portfel, skanowanie aparatem i ze zdjęcia, 12 formatów kodów, daty i dni tygodnia, ekran przy kasie, archiwum, lokalny zapis i Home Assistant Ingress.

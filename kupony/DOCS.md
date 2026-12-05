@@ -2,7 +2,7 @@
 
 Lokalny portfel papierowych kuponów, zaprojektowany przede wszystkim na telefon. Działa też na komputerze. Aplikacja dla Home Assistant OS, dostępna do instalacji bezpośrednio z tego repozytorium.
 
-**Wersja 0.0.1 · aarch64 / amd64**
+**Wersja 0.0.2 · aarch64 / amd64**
 
 [![Dodaj repozytorium Kupony do Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fdirek%2Fkupony)
 
@@ -10,9 +10,11 @@ Lokalny portfel papierowych kuponów, zaprojektowany przede wszystkim na telefon
 
 ![Portfel kuponów](https://raw.githubusercontent.com/direk/kupony/main/podglad/komputer.png)
 
-[Podgląd telefonu](https://raw.githubusercontent.com/direk/kupony/main/podglad/telefon.png) · [Kod przy kasie](https://raw.githubusercontent.com/direk/kupony/main/podglad/kod-przy-kasie.png)
+[Podgląd telefonu](https://raw.githubusercontent.com/direk/kupony/main/podglad/telefon.png) · [Tryb jasny](https://raw.githubusercontent.com/direk/kupony/main/podglad/komputer-jasny.png) · [Kod przy kasie](https://raw.githubusercontent.com/direk/kupony/main/podglad/kod-przy-kasie.png)
 
 ## Co działa
+
+- Domyślny tryb ciemny; przełącznik na górnej belce zapamiętuje wybór jasnego lub ciemnego motywu na urządzeniu.
 
 - Skanowanie kodu aparatem i odczyt ze zdjęcia, bez wysyłania zdjęć do zewnętrznych usług.
 - Rozpoznawanie formatu kodu oraz zapis jego treści z zachowaniem zer na początku.
@@ -81,7 +83,7 @@ npm run build
 python3 server/server.py
 ```
 
-Otwórz http://127.0.0.1:8099. Dane trafiają do `kupony/.local-data`. Serwer lokalny domyślnie nasłuchuje wyłącznie na tym komputerze. W aplikacji Docker ustawia tryb Ingress i katalog `/data`.
+Otwórz http://127.0.0.2:8099. Dane trafiają do `kupony/.local-data`. Serwer lokalny domyślnie nasłuchuje wyłącznie na tym komputerze. W aplikacji Docker ustawia tryb Ingress i katalog `/data`.
 
 Podczas pracy nad interfejsem uruchom dodatkowo `npm run dev`. Vite przekazuje zapytania do lokalnego serwera na porcie 8099.
 
