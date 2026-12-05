@@ -4,7 +4,7 @@ import bwipjs from 'bwip-js/browser';
 import { formats, status, daysLeft, localDate, type Coupon } from './model';
 import './style.css';
 import { initTheme } from './theme';
-import { parseCouponText, type OcrField } from './ocr-parser';
+import { parseCouponReadings, type OcrField } from './ocr-parser';
 
 const icons: Record<string, string> = {
  palette: '<circle cx="12" cy="12" r="9"/><circle cx="8" cy="9" r=".7"/><circle cx="13" cy="7" r=".7"/><circle cx="17" cy="11" r=".7"/><path d="M7 16h6l-1 5"/>',
@@ -218,8 +218,8 @@ async function readPhoto(file: File, draft = blank(), previous?: PhotoReview) {
         if (!active()) return;
         progress = Math.max(progress,value);
         $<HTMLProgressElement>('#photo-progress').value = progress;
-        $('#photo-status').textContent = progress < .4 ? 'Przygotowuję lokalny odczyt tekstu…' : `Odczytuję tekst… ${Math.round(progress*100)}%`;
-      }),
+        $('#photo-status').textContent = progress < .4 ? 'Przygotowuję lokalny odczyt tekstu…' : progress >= .7 && progress < 1 ? 'Sprawdzam drobny druk drugim odczytem…' : `Odczytuję tekst… ${Math.round(progress*100)}%`;
+      },{smallText:photo.smallText,knownStores:[...new Set(coupons.map(c => c.store))]}),
       Promise.resolve().then(() => reader().decodeFromCanvas(photo.canvas)),
     ]);
     if (!active()) return;
@@ -229,8 +229,9 @@ async function readPhoto(file: File, draft = blank(), previous?: PhotoReview) {
     const next = {...draft};
     if (ocr.status === 'fulfilled') {
       review.text = ocr.value.text;
-      const extraction = parseCouponText(review.text,[...new Set(coupons.map(c => c.store))]);
+      const extraction = parseCouponReadings(ocr.value.readings,[...new Set(coupons.map(c => c.store))]);
       warnings.push(...extraction.warnings);
+      if (ocr.value.partial) warnings.push('Dodatkowy odczyt nie powiódł się. Sprawdź propozycje z pierwszego odczytu.');
       if (ocr.value.confidence < 70) warnings.push('Odczyt tekstu jest niepewny. Dokładnie porównaj propozycje ze zdjęciem.');
       for (const [key,value] of Object.entries(extraction.fields) as [OcrField,string][]) {
         if (!next[key].trim()) { next[key] = value; review.applied.push(key); }
@@ -242,7 +243,9 @@ async function readPhoto(file: File, draft = blank(), previous?: PhotoReview) {
       }
     } else warnings.push('Nie udało się odczytać tekstu. Uzupełnij sklep, rabat i daty ręcznie lub wybierz wyraźniejsze zdjęcie.');
     let codeScanned = false;
-    if (code.status === 'fulfilled') {
+    if (photo.barcodeRegions > 1) {
+      warnings.push('Na zdjęciu wykryto kilka obszarów z kodami. Zrób zdjęcie tylko jednego kuponu lub wpisz właściwy kod ręcznie.');
+    } else if (code.status === 'fulfilled') {
       const value = code.value.getText(), format = BarcodeFormat[code.value.getBarcodeFormat()];
       if (!formats[format] || /[\u0000-\u001f]/.test(value) || /^\][A-Za-z][0-9]/.test(value)) {
         warnings.push('Odczytany kod wymaga specjalnej obsługi. Zachowaj oryginał i sprawdź kod ręcznie.');

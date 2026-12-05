@@ -2,7 +2,7 @@
 
 Lokalny portfel papierowych kuponów, zaprojektowany przede wszystkim na telefon. Działa też na komputerze. Aplikacja dla Home Assistant OS, dostępna do instalacji bezpośrednio z tego repozytorium.
 
-**Wersja 0.0.6 · aarch64 / amd64**
+**Wersja 0.0.7 · aarch64 / amd64**
 
 [![Dodaj repozytorium kupON do Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fdirek%2Fkupony)
 
@@ -67,6 +67,12 @@ Silnik Tesseract.js i modele polskiego oraz angielskiego są dołączane podczas
 OCR proponuje sklep, rabat i daty ważności. Sklep rozpoznaje z listy popularnych sieci, wcześniej zapisanych sklepów lub etykiety „Sklep:”. Logo bez czytelnej nazwy może wymagać ręcznego uzupełnienia. Obsługiwane są m.in. daty liczbowe, polskie nazwy miesięcy, pojedynczy dzień i zakresy dat. Gdy brakuje roku, formularz wyraźnie ostrzega, że zaproponowany rok trzeba sprawdzić. Kilka różnych rabatów lub sprzeczne daty pozostają do ręcznego wyboru.
 
 Wypełniane są tylko puste pola. Możesz porównać propozycje ze zdjęciem i odczytanym tekstem, poprawić je i uzupełnić opis. Przed **Zapisz kupon** trzeba zaznaczyć potwierdzenie sprawdzenia danych. Import zdjęcia nie zapisuje kuponu automatycznie. Jeśli kod nie zostanie odczytany, uzupełnij go ręcznie albo odczytaj inne zdjęcie. Anulowanie zachowuje wcześniej wpisane pola.
+
+Małe zdjęcia są powiększane przed odczytem. Jeśli pierwszy odczyt jest niepełny lub niepewny, aplikacja wykonuje dodatkowy odczyt z innym układem tekstu, w skali szarości i z poprawionym kontrastem. Propozycje są porównywane osobno dla każdego pola; sprzeczne kwoty i daty pozostają do sprawdzenia ręcznie. Fragmenty tekstu są porządkowane według położenia na zdjęciu.
+
+Vouchery z napisem „do wykorzystania / w dniu” otrzymują tę samą datę początkową i końcową. Nazwa sklepu może zostać odtworzona z dokładnych fragmentów jego adresu strony, także gdy OCR rozdzieli je na wiersze lub odczyta w odwrotnej kolejności. Niepewne rozpoznanie symbolu waluty przy wartości vouchera jest wyraźnie oznaczane. Kwota minimalnych zakupów nie jest proponowana jako rabat.
+
+Przy kilku wykrytych obszarach z kodami aplikacja prosi o zdjęcie jednego kuponu lub ręczne wpisanie właściwego kodu, zamiast automatycznie przypisywać kod z sąsiedniego fragmentu paragonu. Niewyraźny kod może pozostać nieodczytany. Do kodów najlepiej użyć pełnej rozdzielczości zdjęcia, a nie małej miniatury.
 
 Pierwszy odczyt może potrwać dłużej; szybkość zależy od telefonu i zdjęcia. Nieostre zdjęcia, odblaski, zagięcia i kilka kodów na jednym zdjęciu mogą wymagać poprawek. Modeli OCR jest więcej niż samego interfejsu — pliki lokalne zwiększają rozmiar zbudowanej aplikacji o około 55 MB.
 

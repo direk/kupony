@@ -1,3 +1,11 @@
+# 0.0.7
+
+- Tuning OCR małych zdjęć: powiększanie, dodatkowy odczyt z poprawionym kontrastem i porządkowanie wierszy.
+- Rozpoznawanie voucherów ważnych „w dniu” jako jednego konkretnego dnia.
+- Rozpoznawanie sklepu z podzielonego adresu strony oraz oznaczanie niepewnego odczytu waluty.
+- Porównywanie propozycji z obu odczytów i ręczne sprawdzenie sprzecznych danych.
+- Ostrzeżenie o kilku obszarach z kodami na jednym zdjęciu.
+
 # 0.0.6
 
 - Lokalne OCR zdjęcia całego kuponu w przeglądarce, z dołączonymi modelami polskiego i angielskiego.

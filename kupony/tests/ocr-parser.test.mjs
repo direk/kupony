@@ -4,7 +4,7 @@ import ts from 'typescript';
 import fs from 'node:fs';
 const source = fs.readFileSync(new URL('../src/ocr-parser.ts',import.meta.url),'utf8');
 const compiled = ts.transpile(source,{module:ts.ModuleKind.ES2022,target:ts.ScriptTarget.ES2022});
-const {parseCouponText} = await import('data:text/javascript;base64,'+Buffer.from(compiled).toString('base64'));
+const {parseCouponText,parseCouponReadings} = await import('data:text/javascript;base64,'+Buffer.from(compiled).toString('base64'));
 const read = (text,known=[]) => parseCouponText(text,known,new Date(2026,11,5));
 
 test('discount is distinct from minimum purchase amount and barcode digits',()=> {
@@ -62,4 +62,45 @@ test('standalone validity labels are accepted without a separate validity headin
 test('the Polish year suffix does not drop an explicitly printed past year',()=> {
  assert.equal(read('Ważny do 31.12.2025r.').fields.validTo,'2025-12-31');
  assert.equal(read('Ważny do 31 grudnia 2025 r.').fields.validTo,'2025-12-31');
+});
+test('receipt vouchers use one particular day printed under two separate labels',()=> {
+ for(const day of [6,7]) {
+  const result=read(`VOUCHER RABATOWY O WARTOŚCI\n******************\n30 zł\n******************\ndo wykorzystania\nw dniu\n${day}.12.2026 r.\nprzy jednorazowych\nzakupach\nza min. 249 zł*\nwww.biedronka.pl/regulaminy`);
+  assert.deepEqual(result.fields,{store:'Biedronka',discount:'−30 zł',validFrom:`2026-12-0${day}`,validTo:`2026-12-0${day}`});
+ }
+});
+test('retailer domains split inside the brand name are recognized',()=>assert.equal(read('www .biedron\nka .pl/regulaminy').fields.store,'Biedronka'));
+test('reversed URL fragments require exact matching letters and an explicit prefix',()=> {
+ const result=read('dostępne w ka .pl/regulaminy\nwww .biedron');
+ assert.equal(result.fields.store,'Biedronka');assert.ok(result.warnings.some(w=>w.includes('fragmentów adresu')));
+ assert.equal(read('ka .pl\nbiedron').fields.store,undefined);
+ assert.equal(read('ka .pl\nwww .bledron').fields.store,undefined);
+});
+test('uncertain numeric currency is repaired only next to a voucher value heading',()=> {
+ const result=read('VOUCHER RABATOWY O WARTOŚCI\n***********\n30 21\ndo wykorzystania\nw dniu\n7.12.2026 r.');
+ assert.equal(result.fields.discount,'−30 zł');assert.ok(result.warnings.some(w=>w.includes('Symbol waluty')));
+ assert.equal(read('30 21').fields.discount,undefined);
+ assert.equal(read('Rabat\n30 21').fields.discount,undefined);
+});
+test('different readings can supply missing fields without concatenating unrelated dates',()=> {
+ const result=parseCouponReadings([
+  {text:'VOUCHER RABATOWY O WARTOŚCI\ndo wykorzystania\nw dniu\n7.12.2026 r.\nwww.biedronka.pl',confidence:68},
+  {text:'VOUCHER RABATOWY O WARTOŚCI\n30 21\ndo wykorzystania\nw dniu\n7.12.2026 r.\nwww.biedron\nka.pl',confidence:67},
+ ]);
+ assert.deepEqual(result.fields,{store:'Biedronka',discount:'−30 zł',validFrom:'2026-12-07',validTo:'2026-12-07'});
+});
+test('conflicting readings leave dates and discounts for manual review',()=> {
+ const result=parseCouponReadings([
+  {text:'Lidl\nRabat 30 zł\nWażny tylko 6.12.2026',confidence:90},
+  {text:'Lidl\nRabat 50 zł\nWażny tylko 7.12.2026',confidence:60},
+ ]);
+ assert.equal(result.fields.store,'Lidl');assert.equal(result.fields.discount,undefined);assert.equal(result.fields.validFrom,undefined);assert.equal(result.fields.validTo,undefined);assert.ok(result.warnings.length);
+});
+test('one clear reading cannot hide ambiguity in another reading',()=> {
+ const result=parseCouponReadings([{text:'Rabat 10%\nRabat 20%',confidence:80},{text:'Rabat 10%',confidence:95}]);
+ assert.equal(result.fields.discount,undefined);
+});
+test('an explicit single-day label overrides a generic validity heading',()=> {
+ assert.deepEqual(read('Termin realizacji\nw dniu\n7.12.2026 r.').fields,{validFrom:'2026-12-07',validTo:'2026-12-07'});
+ assert.equal(read('Termin ważności\n7.12.2026 r.').fields.validFrom,undefined);
 });

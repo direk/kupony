@@ -10,12 +10,36 @@ const escaped = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 function findStore(text: string, known: string[], warnings: string[]) {
   const normalized = fold(text);
   const found = new Map<string, string>();
+  const reconstructed = new Set<string>();
   for (const name of [...stores, ...known]) {
     const key = fold(name.trim());
     if (!key || key.length > 100) continue;
-    if (new RegExp(`(^|[^a-z0-9])${escaped(key).replace(/\s+/g, '\\s+')}($|[^a-z0-9])`, 'm').test(normalized)) found.set(key, name.trim());
+    const literal = new RegExp(`(^|[^a-z0-9])${escaped(key).replace(/\s+/g, '\\s+')}($|[^a-z0-9])`, 'm').test(normalized);
+    // Receipt footers often wrap a retailer domain in the middle of its name.
+    // Join whitespace only within a complete known domain, not arbitrary words.
+    const domainKey = key.replace(/[^a-z0-9]/g, '');
+    const domain = domainKey && new RegExp(`(^|[^a-z0-9])${[...domainKey].map(escaped).join('\\s*')}\\s*\\.\\s*(?:pl|com|eu|de)\\b`).test(normalized);
+    let fragments = false;
+    if (!literal && !domain && domainKey.length >= 6 && domainKey.length <= 30) {
+      // On a curved receipt the right half of a URL can be emitted first.
+      // Require an explicit www-prefix and an exact complementary domain tail
+      // nearby; never repair or guess missing letters of a retailer's name.
+      for (let split=3; split<=domainKey.length-2 && !fragments; split++) {
+        const prefix = [...domainKey.slice(0,split)].map(escaped).join('[ \\t]*');
+        const suffix = [...domainKey.slice(split)].map(escaped).join('[ \\t]*');
+        for (const match of normalized.matchAll(new RegExp(`www[ \\t]*\\.[ \\t]*${prefix}[ \\t]*(?:\\n|$)`,'g'))) {
+          const nearby = normalized.slice(Math.max(0,match.index!-180),match.index!+match[0].length+180);
+          if (new RegExp(`(^|[^a-z0-9])${suffix}[ \\t]*\\.[ \\t]*(?:pl|com|eu|de)\\b`).test(nearby)) { fragments = true; break; }
+        }
+      }
+    }
+    if (literal || domain || fragments) found.set(key, name.trim());
+    if (fragments) reconstructed.add(key);
   }
-  if (found.size === 1) return [...found.values()][0];
+  if (found.size === 1) {
+    if (reconstructed.has([...found.keys()][0])) warnings.push('Nazwę sklepu połączono z fragmentów adresu strony. Sprawdź ją ze zdjęciem.');
+    return [...found.values()][0];
+  }
   if (found.size > 1) { warnings.push('W tekście występuje kilka sklepów. Wybierz właściwy sklep ręcznie.'); return; }
   const explicit = text.match(/^\s*(?:sklep|sieć|siec)\s*:\s*([^\n]{2,100})$/im);
   if (explicit) return explicit[1].trim();
@@ -24,7 +48,12 @@ function findStore(text: string, known: string[], warnings: string[]) {
 function findDiscount(lines: string[], warnings: string[]) {
   const found: { value: string; score: number; capped: boolean }[] = [];
   for (let i = 0; i < lines.length; i++) {
-    const line = fold(lines[i]);
+    let line = fold(lines[i]);
+    const voucherValue = /voucher\s+rabat|o\s+wartosc|bon\s+wartosc/.test(fold(lines.slice(Math.max(0,i-4),i+1).join(' ')));
+    if (voucherValue) line = line.replace(/(\d{1,5}(?:[.,]\d{1,2})?)\s+(?:z1|zi|zt|2l|21|24)(?=$|[\s*.,;])/g, (_,amount) => {
+      warnings.push('Symbol waluty na voucherze został odczytany niepewnie. Sprawdź kwotę ze zdjęciem.');
+      return `${amount} zl`;
+    });
     for (const match of line.matchAll(/([−–-]?\s*\d{1,5}(?:[.,]\d{1,2})?)\s*(%|zl\b|pln\b)/g)) {
       const amount = Number(match[1].replace(/[−–\s-]/g, '').replace(',', '.'));
       const percent = match[2] === '%';
@@ -92,18 +121,25 @@ function findDates(lines: string[], today: Date, warnings: string[]) {
     const line = fold(lines[i]).replace(/[–—]/g, '-').replace(/\b(\d{4})\s*r(?:\.|\b)/g, '$1');
     const tokens = dateTokens(line);
     if (!tokens.length) continue;
-    const previous = fold(lines[i-1] || '');
-    const context = cue.test(previous) && !dateTokens(previous).length ? previous + ' ' : '';
+    let context = '';
+    for (let back = i-1; back >= Math.max(0,i-3); back--) {
+      const previous = fold(lines[back]);
+      if (dateTokens(previous).length || /wydruk|wystaw|zakup|produkc|paragon/.test(previous)) break;
+      context = previous + ' ' + context;
+      if (cue.test(previous)) break;
+    }
+    if (!cue.test(context)) context = '';
     const range = tokens.length === 2 && /^\s*(?:-|do)\s*$/.test(line.slice(tokens[0].end,tokens[1].start));
     const continuation = /^(?:od|do)\b/.test(line) && cue.test(fold(lines.slice(Math.max(0,i-2),i).join(' ')));
-    const standalone = /^(?:tylko\s+)?(?:od|do)?\s*:?\s*$/.test(line.slice(0,tokens[0].start)) && /\b(?:tylko|od|do)\b/.test(line.slice(0,tokens[0].start));
+    const standalone = /^(?:(?:tylko\s+)?(?:od|do)?|w dniu|dnia)\s*:?\s*$/.test(line.slice(0,tokens[0].start)) && /\b(?:tylko|od|do|dniu|dnia)\b/.test(line.slice(0,tokens[0].start));
     if (!cue.test(context+line) && !continuation && !standalone && !(range && /\bod\b/.test(line))) continue;
     for (let j = 0; j < tokens.length; j++) {
       const token = tokens[j];
       const prefix = (j === 0 ? context : '') + line.slice(j ? tokens[j-1].end : 0, token.start);
       if (/wydruk|wystaw|produkc|paragon|przydatnos|data zakupu/.test(prefix)) continue;
       if (range) { (j === 0 ? starts : ends).push(token); continue; }
-      if (/\bod\s*:?\s*$/.test(prefix)) starts.push(token);
+      if (/(?:\bw dniu|\bdnia)\s*:?\s*$/.test(prefix)) { starts.push(token); ends.push(token); }
+      else if (/\bod\s*:?\s*$/.test(prefix)) starts.push(token);
       else if (/\bdo\s*:?\s*$/.test(prefix) || /termin|waznosci|waznosc/.test(prefix)) ends.push(token);
       else if ((cue.test(context+line) || standalone) && tokens.length === 1) { starts.push(token); ends.push(token); }
     }
@@ -127,7 +163,7 @@ function findDates(lines: string[], today: Date, warnings: string[]) {
 
 /** Conservative proposals only; every photo import must be reviewed before save. */
 export function parseCouponText(text: string, knownStores: string[] = [], today = new Date()): OcrExtraction {
-  const lines = text.slice(0,20000).split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  const lines = text.slice(0,20000).split(/\r?\n/).map(line => line.trim()).filter(line => line && !/^[*#_=~.\-–—\s]{3,}$/.test(line));
   const warnings: string[] = [];
   const store = findStore(lines.join('\n'), knownStores, warnings);
   const discount = findDiscount(lines, warnings);
@@ -135,4 +171,23 @@ export function parseCouponText(text: string, knownStores: string[] = [], today 
     fields: { ...(store ? {store} : {}), ...(discount ? {discount} : {}), ...findDates(lines,today,warnings) },
     warnings,
   };
+}
+
+export interface OcrReading { text: string; confidence: number }
+/** Use agreement across different readings; never silently select a conflicting date. */
+export function parseCouponReadings(readings: readonly OcrReading[], knownStores: string[] = [], today = new Date()): OcrExtraction {
+  const parsed = readings.map(reading => parseCouponText(reading.text,knownStores,today));
+  const fields: OcrExtraction['fields'] = {};
+  const warnings = new Set(parsed.flatMap(result => result.warnings));
+  for (const key of ['store','discount','validFrom','validTo'] as const) {
+    const candidates = new Set(parsed.map(result => result.fields[key]).filter((value): value is string => !!value));
+    const ambiguous = key === 'store' ? [...warnings].some(w => w.includes('kilka sklepów')) : key === 'discount' ? [...warnings].some(w => w.includes('kilka różnych rabatów')) : [...warnings].some(w => w.includes('kilka możliwych terminów'));
+    if (candidates.size > 1) warnings.add(`Różne odczyty wskazują różne ${key === 'store' ? 'sklepy' : key === 'discount' ? 'rabaty' : 'daty ważności'}. Uzupełnij to pole ręcznie.`);
+    else if (!ambiguous && candidates.size === 1) fields[key] = [...candidates][0];
+  }
+  if ([...warnings].some(w => w.includes('różne daty ważności')) || (fields.validFrom && fields.validTo && fields.validFrom > fields.validTo)) {
+    delete fields.validFrom; delete fields.validTo;
+    warnings.add('Okres ważności wymaga ręcznego sprawdzenia.');
+  }
+  return {fields,warnings:[...warnings]};
 }
