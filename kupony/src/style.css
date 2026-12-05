@@ -1215,3 +1215,23 @@ input::placeholder,textarea::placeholder {
   cursor:pointer;
   font-size:16px;
 }
+
+.ocr-review {
+  padding:15px;
+  border:1px solid var(--border);
+  border-radius:12px;
+  background:var(--neutral-soft);
+}
+.ocr-review h3 { margin:0 0 8px; font-size:15px; }
+.ocr-review p,.ocr-review li { font-size:12px; line-height:1.7; color:var(--secondary); }
+.ocr-review ul { padding-inline-start:18px; }
+.ocr-review details { margin-top:10px; background:var(--surface); }
+.ocr-photo { display:block; max-width:100%; max-height:380px; margin:auto; object-fit:contain; border-radius:8px; }
+.ocr-text { margin:0; max-height:240px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; font-size:12px; line-height:1.7; color:var(--text); }
+form label.ocr-confirm { display:flex; flex-direction:row; align-items:flex-start; gap:10px; font-size:12px; line-height:1.6; }
+.ocr-confirm input { margin-top:4px; width:19px; height:19px; flex-shrink:0; accent-color:var(--primary); }
+.ocr-field-source { font-size:10px; color:var(--purple); font-weight:500; }
+form input.ocr-suggested,form textarea.ocr-suggested { border-color:var(--purple); }
+.ocr-progress { padding:10px 0; }
+.ocr-progress progress { display:block; width:100%; height:12px; accent-color:var(--primary); }
+.ocr-progress p { font-size:13px; line-height:1.7; color:var(--secondary); }

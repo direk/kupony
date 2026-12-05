@@ -2,7 +2,7 @@
 
 Lokalny portfel papierowych kuponów, zaprojektowany przede wszystkim na telefon. Działa też na komputerze. Aplikacja dla Home Assistant OS, dostępna do instalacji bezpośrednio z tego repozytorium.
 
-**Wersja 0.0.5 · aarch64 / amd64**
+**Wersja 0.0.6 · aarch64 / amd64**
 
 [![Dodaj repozytorium kupON do Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fdirek%2Fkupony)
 
@@ -16,7 +16,7 @@ Lokalny portfel papierowych kuponów, zaprojektowany przede wszystkim na telefon
 
 - Domyślny „Motyw Home Assistant”: dopasowanie kolorów i trybu jasnego/ciemnego do HA. Menu motywu na górnej belce pozwala też wybrać ręcznie tryb jasny lub ciemny i zapamiętuje wybór na urządzeniu.
 
-- Skanowanie kodu aparatem i odczyt ze zdjęcia, bez wysyłania zdjęć do zewnętrznych usług.
+- Skanowanie kodu aparatem i lokalne OCR zdjęcia kuponu: sklep, rabat i termin jako propozycje do sprawdzenia.
 - Rozpoznawanie formatu kodu oraz zapis jego treści z zachowaniem zer na początku.
 - Sklep, kwota lub procent rabatu, opis, dodatkowe warunki, okres ważności i wybrane dni tygodnia.
 - Widoki aktywnych, dostępnych dzisiaj i archiwalnych kuponów, wyszukiwanie i filtr sklepu.
@@ -26,7 +26,7 @@ Lokalny portfel papierowych kuponów, zaprojektowany przede wszystkim na telefon
 - SQLite w `/data/coupons.sqlite3`; dane przetrwają restart i aktualizację aplikacji. Portfel jest wspólny dla użytkowników mających dostęp do aplikacji.
 - Logowanie przez Home Assistant Ingress, bez publikowania dodatkowego portu.
 
-Opis, rabat i terminy wpisuje się ręcznie z papierowego kuponu. Aplikacja odczytuje kod, nie wykonuje OCR opisu.
+Zdjęcie całego kuponu może automatycznie uzupełnić sklep, rabat i termin ważności. Propozycje OCR zawsze sprawdzasz w formularzu przed zapisem. Opis kuponu uzupełniasz ręcznie.
 
 ## Instalacja w Home Assistant OS
 
@@ -57,6 +57,18 @@ Nowa wersja pojawi się w Home Assistant po odświeżeniu informacji o repozytor
 4. Wybierz **Zapisz kupon**. Przy kasie otwórz **Pokaż kod** i zwiększ jasność telefonu. Po realizacji wybierz **Oznacz jako wykorzystany**.
 
 Daty graniczne są wliczane do okresu ważności. Kupony bez dat nie wygasają automatycznie. Datę „dzisiaj” wyznacza lokalny czas telefonu lub komputera.
+
+## Lokalne OCR zdjęcia kuponu
+
+Wybierz **Dodaj kupon → Odczytaj cały kupon ze zdjęcia** albo **Uzupełnij ze zdjęcia kuponu** w formularzu. Zrób ostre, proste zdjęcie z nazwą sklepu, rabatem, terminem i całym kodem. Obsługiwane są zdjęcia, które przeglądarka potrafi otworzyć (najpewniej JPG/PNG), do 20 MB.
+
+Silnik Tesseract.js i modele polskiego oraz angielskiego są dołączane podczas budowania aplikacji. Odczyt działa w przeglądarce urządzenia, bez usług OCR w chmurze. Podczas pracy pliki silnika i modeli są pobierane wyłącznie z tej samej aplikacji HA. Zdjęcie i pełny odczytany tekst nie są wysyłane do serwera ani zapisywane w bazie; po zatwierdzeniu zapisywane są tylko pola kuponu.
+
+OCR proponuje sklep, rabat i daty ważności. Sklep rozpoznaje z listy popularnych sieci, wcześniej zapisanych sklepów lub etykiety „Sklep:”. Logo bez czytelnej nazwy może wymagać ręcznego uzupełnienia. Obsługiwane są m.in. daty liczbowe, polskie nazwy miesięcy, pojedynczy dzień i zakresy dat. Gdy brakuje roku, formularz wyraźnie ostrzega, że zaproponowany rok trzeba sprawdzić. Kilka różnych rabatów lub sprzeczne daty pozostają do ręcznego wyboru.
+
+Wypełniane są tylko puste pola. Możesz porównać propozycje ze zdjęciem i odczytanym tekstem, poprawić je i uzupełnić opis. Przed **Zapisz kupon** trzeba zaznaczyć potwierdzenie sprawdzenia danych. Import zdjęcia nie zapisuje kuponu automatycznie. Jeśli kod nie zostanie odczytany, uzupełnij go ręcznie albo odczytaj inne zdjęcie. Anulowanie zachowuje wcześniej wpisane pola.
+
+Pierwszy odczyt może potrwać dłużej; szybkość zależy od telefonu i zdjęcia. Nieostre zdjęcia, odblaski, zagięcia i kilka kodów na jednym zdjęciu mogą wymagać poprawek. Modeli OCR jest więcej niż samego interfejsu — pliki lokalne zwiększają rozmiar zbudowanej aplikacji o około 55 MB.
 
 ## Kody i ograniczenia
 
@@ -104,10 +116,12 @@ npm test
 python3 -m unittest discover -s tests -v
 ```
 
-Testy kodów sprawdzają odtwarzanie i ponowny odczyt 12 formatów; testy serwera sprawdzają trwałość danych, zachowanie zer w kodzie, edycję, usunięcie, walidację dat i ograniczenie dostępu Ingress. Lokalne sprawdzenie przeglądarki obejmuje widok telefonu i komputera, formularz, ekran kodu, archiwum oraz odświeżenie strony. Fizyczny aparat, czytnik kasowy i instalacja na Home Assistant wymagają próby na docelowych urządzeniach.
+Testy OCR obejmują rozróżnianie rabatu od minimalnej kwoty zakupów, niejednoznaczne sklepy i rabaty, polskie miesiące, zakresy, brak roku, błędne daty oraz daty wydruku. Lokalny test przeglądarkowy sprawdził rzeczywisty odczyt przygotowanego zdjęcia po polsku, odczyt kodu, wypełnienie formularza, wymagane potwierdzenie, zachowanie ręcznych wpisów, anulowanie, brak modelu oraz brak żądań do zewnętrznych usług. Testy kodów sprawdzają odtwarzanie i ponowny odczyt 12 formatów; testy serwera sprawdzają trwałość danych, zachowanie zer w kodzie, edycję, usunięcie, walidację dat i ograniczenie dostępu Ingress. Lokalne sprawdzenie przeglądarki obejmuje widok telefonu i komputera, formularz, ekran kodu, archiwum oraz odświeżenie strony. Fizyczny aparat, czytnik kasowy i instalacja na Home Assistant wymagają próby na docelowych urządzeniach.
 
 ## Dokumentacja wykorzystanych rozwiązań
 
 - [Home Assistant: Ingress i udostępnienie interfejsu](https://contributors.home-assistant.io/apps/guides/ingress/)
 - [ZXing Browser: aparat i odczyt zdjęć](https://github.com/zxing-js/browser)
 - [bwip-js: odtwarzanie kodów](https://github.com/metafloor/bwip-js)
+
+- [Tesseract.js: lokalny silnik OCR](https://github.com/naptha/tesseract.js)

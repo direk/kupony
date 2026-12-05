@@ -1,3 +1,10 @@
+# 0.0.6
+
+- Lokalne OCR zdjęcia całego kuponu w przeglądarce, z dołączonymi modelami polskiego i angielskiego.
+- Propozycje sklepu, rabatu i terminu ważności z oznaczeniem pól do sprawdzenia.
+- Zdjęcie i odczytany tekst w formularzu, potwierdzenie przed zapisem i zachowanie danych wpisanych ręcznie.
+- Obsługa niejednoznacznych danych, brakującego roku, anulowania i błędów odczytu.
+
 # 0.0.5
 
 - Domyślny tryb „Motyw Home Assistant” z synchronizacją kolorów i jasnego/ciemnego motywu przez Ingress.

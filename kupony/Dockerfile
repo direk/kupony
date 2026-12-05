@@ -4,6 +4,7 @@ COPY package*.json ./
 RUN npm ci
 COPY tsconfig.json vite.config.ts index.html ./
 COPY src ./src
+COPY scripts ./scripts
 RUN npm run build
 
 FROM python:3.13-alpine

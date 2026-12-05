@@ -4,6 +4,7 @@ import bwipjs from 'bwip-js/browser';
 import { formats, status, daysLeft, localDate, type Coupon } from './model';
 import './style.css';
 import { initTheme } from './theme';
+import { parseCouponText, type OcrField } from './ocr-parser';
 
 const icons: Record<string, string> = {
  palette: '<circle cx="12" cy="12" r="9"/><circle cx="8" cy="9" r=".7"/><circle cx="13" cy="7" r=".7"/><circle cx="17" cy="11" r=".7"/><path d="M7 16h6l-1 5"/>',
@@ -27,6 +28,9 @@ let controls: IScannerControls | undefined, scanSession = 0;
 let wakeLock: WakeLockSentinel | undefined;
 let currentCoupon: Coupon | undefined;
 let lastDate = localDate();
+let photoController: AbortController | undefined;
+interface PhotoReview { text: string; preview: string; warnings: string[]; applied: (OcrField | 'code')[] }
+
 const app = $('#app');
 app.innerHTML = `
 <div class="shell"><main><header class="topbar"><div class="topbar-inner"><a href="./" class="brand" aria-label="kupON — strona główna">${icon('ticket')}<span>kup<span class="brand-dot">ON</span></span></a><div class="topbar-actions"><label class="theme-picker" id="theme-picker"><span id="theme-icon" aria-hidden="true"></span><select id="theme-select" aria-label="Motyw aplikacji"><option value="home-assistant">Motyw Home Assistant</option><option value="dark">Ciemny</option><option value="light">Jasny</option></select></label><button class="icon-button" data-action="export" title="Eksportuj kopię kuponów" aria-label="Eksportuj kopię kuponów">${icon('download')}</button></div></div></header>
@@ -44,7 +48,7 @@ const disposeTheme = initTheme($<HTMLSelectElement>('#theme-select'), (mode, lab
   $('#theme-icon').innerHTML = icon(mode === 'home-assistant' ? 'palette' : mode === 'dark' ? 'moon' : 'sun');
   $('#theme-picker').title = label;
 });
-window.addEventListener('pagehide', event => { if (!event.persisted) disposeTheme(); });
+window.addEventListener('pagehide', event => { if (!event.persisted) { disposeTheme(); photoController?.abort(); } });
 
 async function api(path = '', method = 'GET', data?: unknown) {
   const response = await fetch(`./api/coupons${path}`, { method, headers: { 'Content-Type': 'application/json', 'X-Kupony-Request': '1' }, body: data === undefined ? undefined : JSON.stringify(data) });
@@ -97,7 +101,7 @@ function render() {
 const modal = $<HTMLDialogElement>('#modal');
 function releaseCamera() { controls?.stop(); controls = undefined; const video = document.querySelector<HTMLVideoElement>('#camera'); (video?.srcObject as MediaStream | null)?.getTracks().forEach(t => t.stop()); }
 function stopCamera() { scanSession++; releaseCamera(); }
-function cleanup() { stopCamera(); void wakeLock?.release().catch(() => {}); wakeLock = undefined; currentCoupon = undefined; modal.classList.remove('checkout'); }
+function cleanup() { photoController?.abort(); photoController = undefined; stopCamera(); void wakeLock?.release().catch(() => {}); wakeLock = undefined; currentCoupon = undefined; modal.classList.remove('checkout'); }
 function closeModal() { modal.close(); cleanup(); }
 modal.addEventListener('close', cleanup);
 modal.addEventListener('cancel', cleanup);
@@ -128,14 +132,32 @@ async function showCoupon(c: Coupon) {
   }
 }
 const blank = (): Coupon => ({ id:'',store:'',title:'',discount:'',notes:'',code:'',format:'CODE_128',validFrom:'',validTo:'',weekdays:[],used:false,createdAt:'' });
-function editCoupon(c = blank(), scanned = false) {
-  openModal(`${modalHeader(c.id ? 'Edytuj kupon' : 'Nowy kupon', scanned ? 'Kod odczytany. Uzupełnij informacje z kuponu.' : 'Zapisz rabat, żeby mieć go pod ręką.')}<form id="coupon-form"><div id="form-error" class="notice" role="alert" hidden></div><div class="form-row"><label>Sklep<input name="store" value="${esc(c.store)}" placeholder="np. Lidl" maxlength="100" required></label><label>Rabat / kwota<input name="discount" value="${esc(c.discount)}" placeholder="np. −20 zł lub −15%" maxlength="60"></label></div><label>Na co jest kupon?<input name="title" value="${esc(c.title)}" placeholder="np. 20 zł rabatu przy zakupach za 150 zł" required maxlength="160"></label><div class="form-row"><label>Ważny od<input type="date" name="validFrom" value="${c.validFrom}"></label><label>Ważny do<input type="date" name="validTo" value="${c.validTo}"></label></div><fieldset><legend>Tylko w wybrane dni <span>· opcjonalnie</span></legend><div class="weekdays">${weekdays.map((d,i) => `<label><input type="checkbox" name="day" value="${i}" ${c.weekdays.includes(i) ? 'checked' : ''}><span>${d}</span></label>`).join('')}</div></fieldset><label>Warunki i notatki<textarea name="notes" rows="2" maxlength="2000" placeholder="np. Z kartą klienta, nie łączy się z innymi promocjami">${esc(c.notes)}</textarea></label><details ${!scanned && !c.id ? 'open' : ''}><summary>${icon('scan')} Kod i format ${scanned ? '<span class="recognized">Rozpoznano: ' + esc(formats[c.format].label) + '</span>' : ''}</summary><label>Typ kodu<select name="format">${Object.entries(formats).map(([v,f]) => `<option value="${v}" ${v === c.format ? 'selected' : ''}>${f.label}</option>`).join('')}</select></label><label>Treść kodu<textarea class="code-input" name="code" rows="2" required maxlength="4096" spellcheck="false" autocomplete="off">${esc(c.code)}</textarea></label><p class="field-hint">Zachowaj zera na początku. Przy wpisywaniu ręcznym wybierz format z papierowego kuponu.</p></details><div class="form-actions">${c.id ? '<button type="button" class="danger text-button" id="delete-coupon">Usuń</button>' : ''}<button type="submit" class="primary">${icon('check')} Zapisz kupon</button></div></form>`);
+function editCoupon(c = blank(), scanned = false, review?: PhotoReview) {
+  openModal(`${modalHeader(c.id ? 'Edytuj kupon' : 'Nowy kupon', review ? 'Sprawdź dane ze zdjęcia i uzupełnij opis kuponu.' : scanned ? 'Kod odczytany. Uzupełnij informacje z kuponu.' : 'Zapisz rabat, żeby mieć go pod ręką.')}<form id="coupon-form">${review ? `<section class="ocr-review"><h3>Sprawdź dane ze zdjęcia</h3><p>Propozycje OCR mogą zawierać błędy. Porównaj sklep, rabat, daty i kod z papierowym kuponem.</p>${review.warnings.length ? `<ul>${review.warnings.map(w => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}<details><summary>Zdjęcie kuponu</summary><img class="ocr-photo" src="${esc(review.preview)}" alt="Zdjęcie kuponu do sprawdzenia"></details><details><summary>Odczytany tekst</summary><pre class="ocr-text">${esc(review.text || 'Nie udało się odczytać tekstu.')}</pre></details></section>` : ''}<label class="secondary upload-button">${icon('photo')} ${review ? 'Odczytaj inne zdjęcie' : 'Uzupełnij ze zdjęcia kuponu'}<input type="file" id="form-photo" accept="image/*"></label><div id="form-error" class="notice" role="alert" hidden></div><div class="form-row"><label>Sklep<input name="store" value="${esc(c.store)}" placeholder="np. Lidl" maxlength="100" required></label><label>Rabat / kwota<input name="discount" value="${esc(c.discount)}" placeholder="np. −20 zł lub −15%" maxlength="60"></label></div><label>Na co jest kupon?<input name="title" value="${esc(c.title)}" placeholder="np. 20 zł rabatu przy zakupach za 150 zł" required maxlength="160"></label><div class="form-row"><label>Ważny od<input type="date" name="validFrom" value="${c.validFrom}"></label><label>Ważny do<input type="date" name="validTo" value="${c.validTo}"></label></div><fieldset><legend>Tylko w wybrane dni <span>· opcjonalnie</span></legend><div class="weekdays">${weekdays.map((d,i) => `<label><input type="checkbox" name="day" value="${i}" ${c.weekdays.includes(i) ? 'checked' : ''}><span>${d}</span></label>`).join('')}</div></fieldset><label>Warunki i notatki<textarea name="notes" rows="2" maxlength="2000" placeholder="np. Z kartą klienta, nie łączy się z innymi promocjami">${esc(c.notes)}</textarea></label><details ${!c.code || (!scanned && !c.id) ? 'open' : ''}><summary>${icon('scan')} Kod i format ${scanned ? '<span class="recognized">Rozpoznano: ' + esc(formats[c.format].label) + '</span>' : ''}</summary><label>Typ kodu<select name="format">${Object.entries(formats).map(([v,f]) => `<option value="${v}" ${v === c.format ? 'selected' : ''}>${f.label}</option>`).join('')}</select></label><label>Treść kodu<textarea class="code-input" name="code" rows="2" required maxlength="4096" spellcheck="false" autocomplete="off">${esc(c.code)}</textarea></label><p class="field-hint">Zachowaj zera na początku. Przy wpisywaniu ręcznym wybierz format z papierowego kuponu.</p></details>${review ? '<label class="ocr-confirm"><input type="checkbox" name="ocrConfirmed" required><span>Sprawdziłem dane z kuponem i uzupełniłem brakujące informacje.</span></label>' : ''}<div class="form-actions">${c.id ? '<button type="button" class="danger text-button" id="delete-coupon">Usuń</button>' : ''}<button type="submit" class="primary">${icon('check')} Zapisz kupon</button></div></form>`);
   const form = $<HTMLFormElement>('#coupon-form');
+  for (const name of review?.applied || []) {
+    const field = form.querySelector<HTMLElement>(`[name="${name}"]`);
+    if (!field) continue;
+    field.classList.add('ocr-suggested');
+    const hint = document.createElement('span'); hint.className = 'ocr-field-source'; hint.textContent = 'Ze zdjęcia — sprawdź';
+    field.after(hint);
+    field.addEventListener('input', () => { hint.remove(); field.classList.remove('ocr-suggested'); }, {once:true});
+  }
+  $<HTMLInputElement>('#form-photo').onchange = event => {
+    const file = (event.target as HTMLInputElement).files?.[0]; if (!file) return;
+    const data = new FormData(form);
+    const draft = {...c};
+    for (const key of ['store','title','discount','notes','code','format','validFrom','validTo'] as const) draft[key] = String(data.get(key) || '');
+    draft.weekdays = data.getAll('day').map(Number);
+    const previous = review ? {...review, applied:review.applied.filter(key => draft[key] === c[key])} : undefined;
+    void readPhoto(file,draft,previous);
+  };
   form.onsubmit = async event => {
     event.preventDefault(); const data = new FormData(form);
     const next = {...c, ...Object.fromEntries(data), weekdays: data.getAll('day').map(Number)} as Coupon;
     const errorEl = $('#form-error');
     const fail = (message: string) => { errorEl.textContent = message; errorEl.hidden = false; errorEl.scrollIntoView({block:'nearest'}); };
+    if (review && !data.get('ocrConfirmed')) { fail('Potwierdź sprawdzenie danych ze zdjęcia.'); return; }
     if (next.validFrom && next.validTo && next.validFrom > next.validTo) { fail('Data końcowa musi przypadać po dacie początkowej.'); return; }
     try { barcode(next); } catch { fail('Nie można utworzyć kodu. Sprawdź jego treść i wybrany format.'); return; }
     const submit = form.querySelector<HTMLButtonElement>('[type="submit"]')!; submit.disabled = true;
@@ -159,20 +181,15 @@ function scanned(code: string, format: string) {
   editCoupon({...blank(), code, format}, true);
 }
 function scanCoupon() {
-  openModal(`${modalHeader('Zeskanuj kupon', 'Skieruj aparat na kod na papierowym kuponie.')}<div class="viewfinder"><video id="camera" muted playsinline></video><div class="scan-guide"></div><span>Umieść cały kod w kadrze</span></div><p id="camera-message" class="field-hint" role="status">Przygotowuję aparat…</p><div class="scan-options"><button class="text-button" data-action="scan">Uruchom aparat ponownie</button><label class="secondary upload-button">${icon('photo')} Odczytaj ze zdjęcia<input type="file" id="photo" accept="image/*"></label><button class="text-button" data-action="manual">Wpisz kod ręcznie ${icon('arrow')}</button></div><p class="field-hint">Odczytujemy kod. Opis rabatu i termin wpiszesz w następnym kroku.</p>`);
+  openModal(`${modalHeader('Zeskanuj kupon', 'Skieruj aparat na kod na papierowym kuponie.')}<div class="viewfinder"><video id="camera" muted playsinline></video><div class="scan-guide"></div><span>Umieść cały kod w kadrze</span></div><p id="camera-message" class="field-hint" role="status">Przygotowuję aparat…</p><div class="scan-options"><button class="text-button" data-action="scan">Uruchom aparat ponownie</button><label class="secondary upload-button">${icon('photo')} Odczytaj cały kupon ze zdjęcia<input type="file" id="photo" accept="image/*"></label><button class="text-button" data-action="manual">Wpisz kod ręcznie ${icon('arrow')}</button></div><p class="field-hint">Aparat odczytuje kod. Ze zdjęcia całego kuponu odczytamy także sklep, rabat i daty — do sprawdzenia przed zapisem.</p>`);
   const session = scanSession;
   let found = false;
   const accept = (result: {getText(): string; getBarcodeFormat(): BarcodeFormat}) => {
     if (found || session !== scanSession) return;
     found = true; stopCamera(); scanned(result.getText(), BarcodeFormat[result.getBarcodeFormat()]);
   };
-  $<HTMLInputElement>('#photo').onchange = async event => {
-    const file = (event.target as HTMLInputElement).files?.[0]; if (!file) return;
-    const url = URL.createObjectURL(file);
-    $('#camera-message').textContent = 'Odczytuję zdjęcie…';
-    try { accept(await reader().decodeFromImageUrl(url)); }
-    catch { if (session === scanSession) $('#camera-message').textContent = 'Nie odczytano kodu. Wybierz wyraźne zdjęcie całego kodu lub wpisz go ręcznie.'; }
-    finally { URL.revokeObjectURL(url); }
+  $<HTMLInputElement>('#photo').onchange = event => {
+    const file = (event.target as HTMLInputElement).files?.[0]; if (file) void readPhoto(file);
   };
   if (!navigator.mediaDevices?.getUserMedia) {
     $('#camera-message').textContent = 'Aparat wymaga dostępu przez HTTPS i zgody przeglądarki. Możesz odczytać kod ze zdjęcia.';
@@ -183,6 +200,69 @@ function scanCoupon() {
     else { controls = c; $('#camera-message').textContent = 'Aparat gotowy. Zadbaj o dobre światło i odsuń telefon, aby wyostrzyć kod.'; }
   }).catch(() => { if (session === scanSession) $('#camera-message').textContent = 'Nie udało się uruchomić aparatu. Sprawdź zgodę na dostęp do kamery lub wybierz zdjęcie.'; });
 }
+async function readPhoto(file: File, draft = blank(), previous?: PhotoReview) {
+  openModal(`${modalHeader('Odczytuję kupon', 'Zdjęcie jest przetwarzane lokalnie na tym urządzeniu.')}<div class="ocr-progress"><progress id="photo-progress" max="1" value="0" aria-label="Odczytywanie zdjęcia kuponu"></progress><p id="photo-status" role="status">Przygotowuję zdjęcie…</p><p class="field-hint">Uwzględnij na zdjęciu nazwę sklepu, rabat, termin i cały kod. Pierwszy odczyt może potrwać dłużej.</p></div><button class="secondary full" id="cancel-photo">Anuluj odczyt</button>`);
+  const controller = new AbortController(); photoController = controller;
+  const session = scanSession;
+  $('#cancel-photo').onclick = () => { controller.abort(); editCoupon(draft,false,previous); };
+  const active = () => !controller.signal.aborted && session === scanSession;
+  let canvas: HTMLCanvasElement | undefined;
+  try {
+    const {preparePhoto,recognizePhoto} = await import('./ocr');
+    if (!active()) return;
+    const photo = await preparePhoto(file,controller.signal); canvas = photo.canvas;
+    if (!active()) return;
+    let progress = 0;
+    const results = await Promise.allSettled([
+      recognizePhoto(photo.canvas,controller.signal,value => {
+        if (!active()) return;
+        progress = Math.max(progress,value);
+        $<HTMLProgressElement>('#photo-progress').value = progress;
+        $('#photo-status').textContent = progress < .4 ? 'Przygotowuję lokalny odczyt tekstu…' : `Odczytuję tekst… ${Math.round(progress*100)}%`;
+      }),
+      Promise.resolve().then(() => reader().decodeFromCanvas(photo.canvas)),
+    ]);
+    if (!active()) return;
+    const [ocr, code] = results;
+    const warnings: string[] = [];
+    const review: PhotoReview = {text:'',preview:photo.preview,warnings,applied:[]};
+    const next = {...draft};
+    if (ocr.status === 'fulfilled') {
+      review.text = ocr.value.text;
+      const extraction = parseCouponText(review.text,[...new Set(coupons.map(c => c.store))]);
+      warnings.push(...extraction.warnings);
+      if (ocr.value.confidence < 70) warnings.push('Odczyt tekstu jest niepewny. Dokładnie porównaj propozycje ze zdjęciem.');
+      for (const [key,value] of Object.entries(extraction.fields) as [OcrField,string][]) {
+        if (!next[key].trim()) { next[key] = value; review.applied.push(key); }
+      }
+      if (next.validFrom && next.validTo && next.validFrom > next.validTo) {
+        next.validFrom = draft.validFrom; next.validTo = draft.validTo;
+        review.applied = review.applied.filter(key => key !== 'validFrom' && key !== 'validTo');
+        warnings.push('Proponowane daty kolidują z datami w formularzu. Sprawdź okres ważności ręcznie.');
+      }
+    } else warnings.push('Nie udało się odczytać tekstu. Uzupełnij sklep, rabat i daty ręcznie lub wybierz wyraźniejsze zdjęcie.');
+    let codeScanned = false;
+    if (code.status === 'fulfilled') {
+      const value = code.value.getText(), format = BarcodeFormat[code.value.getBarcodeFormat()];
+      if (!formats[format] || /[\u0000-\u001f]/.test(value) || /^\][A-Za-z][0-9]/.test(value)) {
+        warnings.push('Odczytany kod wymaga specjalnej obsługi. Zachowaj oryginał i sprawdź kod ręcznie.');
+      } else if (!next.code) {
+        next.code = value; next.format = format; codeScanned = true; review.applied.push('code');
+      } else if (next.code !== value || next.format !== format) warnings.push('Zdjęcie zawiera inny kod niż formularz. Zachowano dotychczasowy kod — sprawdź, czy to właściwy kupon.');
+    }
+    if (!next.store) warnings.push('Nie rozpoznano sklepu. Wpisz go w formularzu.');
+    if (!next.discount) warnings.push('Nie rozpoznano jednoznacznego rabatu. Sprawdź kwotę lub procent.');
+    if (!next.validTo) warnings.push('Nie rozpoznano daty końcowej. Sprawdź termin lub pozostaw puste pole, jeśli kupon go nie określa.');
+    if (!next.code) warnings.push('Nie odczytano kodu. Wpisz go ręcznie albo odczytaj inne zdjęcie z wyraźnym kodem.');
+    if (next.code && coupons.some(c => c.id !== next.id && c.code === next.code && c.format === next.format && !c.used)) warnings.push('Ten kod jest już zapisany w portfelu. Sprawdź, czy nie dodajesz tego samego kuponu ponownie.');
+    editCoupon(next,codeScanned,review);
+  } catch (error) {
+    if (!active()) return;
+    editCoupon(draft,false,previous);
+    toast(error instanceof Error ? error.message : 'Nie udało się otworzyć zdjęcia. Spróbuj ponownie.');
+  } finally { if (canvas) { canvas.width = 1; canvas.height = 1; } }
+}
+
 function exportCoupons() {
   if (loading || loadError) { toast('Najpierw wczytaj kupony, aby utworzyć pełną kopię.'); return; }
   const url = URL.createObjectURL(new Blob([JSON.stringify({version:1, exportedAt:new Date().toISOString(), coupons}, null, 2)], {type:'application/json'}));
