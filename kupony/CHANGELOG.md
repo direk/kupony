@@ -1,3 +1,7 @@
+# 0.0.3
+
+- Dodanie ikony i logo aplikacji wyświetlanych w sklepie oraz na karcie aplikacji Home Assistant.
+
 # 0.0.2
 
 - Usunięcie lewego menu i breadcrumbs, logo i nazwa na górnej belce.
