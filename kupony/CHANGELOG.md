@@ -1,3 +1,10 @@
+# 0.0.5
+
+- Domyślny tryb „Motyw Home Assistant” z synchronizacją kolorów i jasnego/ciemnego motywu przez Ingress.
+- Ręczny wybór motywu jasnego lub ciemnego oraz zapamiętywanie wyboru na urządzeniu.
+- Zapasowy tryb ciemny przy braku dostępu do motywu HA.
+- Usunięcie hasła „Mniej papieru. Więcej oszczędności.” z nagłówka.
+
 # 0.0.4
 
 - Zmiana nazwy aplikacji na kupON w interfejsie, logo i Home Assistant.

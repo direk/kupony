@@ -3,8 +3,10 @@ import { BarcodeFormat, DecodeHintType } from '@zxing/library';
 import bwipjs from 'bwip-js/browser';
 import { formats, status, daysLeft, localDate, type Coupon } from './model';
 import './style.css';
+import { initTheme } from './theme';
 
 const icons: Record<string, string> = {
+ palette: '<circle cx="12" cy="12" r="9"/><circle cx="8" cy="9" r=".7"/><circle cx="13" cy="7" r=".7"/><circle cx="17" cy="11" r=".7"/><path d="M7 16h6l-1 5"/>',
  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',
  moon: '<path d="M20.5 13A9 9 0 0 1 11 3.5 9 9 0 1 0 20.5 13Z"/>',
  ticket: '<path d="M4 5h16v5a2 2 0 0 0 0 4v5H4v-5a2 2 0 0 0 0-4V5Z"/><path d="M15 5v2m0 3v1m0 3v1m0 3v1M7 9h4m-4 6h4"/>',
@@ -27,8 +29,8 @@ let currentCoupon: Coupon | undefined;
 let lastDate = localDate();
 const app = $('#app');
 app.innerHTML = `
-<div class="shell"><main><header class="topbar"><div class="topbar-inner"><a href="./" class="brand" aria-label="kupON — strona główna">${icon('ticket')}<span>kup<span class="brand-dot">ON</span></span></a><div class="topbar-actions"><button class="icon-button" id="theme-toggle" data-action="theme"></button><button class="icon-button" data-action="export" title="Eksportuj kopię kuponów" aria-label="Eksportuj kopię kuponów">${icon('download')}</button></div></div></header>
-<section class="page"><div class="page-heading"><div><div class="eyebrow">MNIEJ PAPIERU. WIĘCEJ OSZCZĘDNOŚCI.</div><h1>Moje kupony<span>.</span></h1><p>Dobry rabat zawsze pod ręką.</p></div><button class="primary desktop-add" data-action="scan">${icon('plus')} Dodaj kupon</button></div>
+<div class="shell"><main><header class="topbar"><div class="topbar-inner"><a href="./" class="brand" aria-label="kupON — strona główna">${icon('ticket')}<span>kup<span class="brand-dot">ON</span></span></a><div class="topbar-actions"><label class="theme-picker" id="theme-picker"><span id="theme-icon" aria-hidden="true"></span><select id="theme-select" aria-label="Motyw aplikacji"><option value="home-assistant">Motyw Home Assistant</option><option value="dark">Ciemny</option><option value="light">Jasny</option></select></label><button class="icon-button" data-action="export" title="Eksportuj kopię kuponów" aria-label="Eksportuj kopię kuponów">${icon('download')}</button></div></div></header>
+<section class="page"><div class="page-heading"><div><h1>Moje kupony<span>.</span></h1><p>Dobry rabat zawsze pod ręką.</p></div><button class="primary desktop-add" data-action="scan">${icon('plus')} Dodaj kupon</button></div>
 <div id="stats" class="stats"></div>
 <div class="wallet-heading"><h2>Twój portfel</h2><button class="text-button" data-action="manual">Dodaj ręcznie ${icon('plus')}</button></div>
 <div class="tools"><label class="search">${icon('search')}<input id="search" type="search" placeholder="Szukaj sklepu lub kuponu…" aria-label="Szukaj kuponów"></label><select id="store-filter" aria-label="Filtruj według sklepu"><option value="">Wszystkie sklepy</option></select></div>
@@ -38,22 +40,11 @@ app.innerHTML = `
 <button class="primary floating-add" data-action="scan">${icon('scan')} Dodaj kupon</button>
 <dialog id="modal"><div id="modal-content"></div></dialog><div id="toast" role="status" class="toast" hidden></div>`;
 
-function updateThemeButton() {
-  const dark = document.documentElement.dataset.theme !== 'light';
-  const button = $('#theme-toggle');
-  const label = dark ? 'Włącz tryb jasny' : 'Włącz tryb ciemny';
-  button.innerHTML = icon(dark ? 'sun' : 'moon');
-  button.setAttribute('aria-label', label);
-  button.title = label;
-  document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!.content = dark ? '#13121a' : '#f6f7f9';
-}
-function toggleTheme() {
-  const theme = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
-  document.documentElement.dataset.theme = theme;
-  try { localStorage.setItem('kupony-theme', theme); } catch { /* The theme still works if browser storage is blocked. */ }
-  updateThemeButton();
-}
-updateThemeButton();
+const disposeTheme = initTheme($<HTMLSelectElement>('#theme-select'), (mode, label) => {
+  $('#theme-icon').innerHTML = icon(mode === 'home-assistant' ? 'palette' : mode === 'dark' ? 'moon' : 'sun');
+  $('#theme-picker').title = label;
+});
+window.addEventListener('pagehide', event => { if (!event.persisted) disposeTheme(); });
 
 async function api(path = '', method = 'GET', data?: unknown) {
   const response = await fetch(`./api/coupons${path}`, { method, headers: { 'Content-Type': 'application/json', 'X-Kupony-Request': '1' }, body: data === undefined ? undefined : JSON.stringify(data) });
@@ -202,7 +193,6 @@ document.addEventListener('click', event => {
   const action = target.dataset.action;
   if (action === 'scan') scanCoupon(); if (action === 'manual') editCoupon(); if (action === 'close') closeModal();
   if (action === 'retry') void load(); if (action === 'export') exportCoupons();
-  if (action === 'theme') toggleTheme();
   if (target.dataset.filter) { activeFilter = target.dataset.filter; document.querySelectorAll('[data-filter]').forEach(el => el.classList.toggle('active', el === target)); render(); }
   const id = target.dataset.show || target.dataset.edit; const c = coupons.find(c => c.id === id);
   if (c) { if (target.dataset.show) void showCoupon(c); else editCoupon(c); }

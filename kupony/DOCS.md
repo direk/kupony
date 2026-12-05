@@ -2,7 +2,7 @@
 
 Lokalny portfel papierowych kuponów, zaprojektowany przede wszystkim na telefon. Działa też na komputerze. Aplikacja dla Home Assistant OS, dostępna do instalacji bezpośrednio z tego repozytorium.
 
-**Wersja 0.0.4 · aarch64 / amd64**
+**Wersja 0.0.5 · aarch64 / amd64**
 
 [![Dodaj repozytorium kupON do Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fdirek%2Fkupony)
 
@@ -14,7 +14,7 @@ Lokalny portfel papierowych kuponów, zaprojektowany przede wszystkim na telefon
 
 ## Co działa
 
-- Domyślny tryb ciemny; przełącznik na górnej belce zapamiętuje wybór jasnego lub ciemnego motywu na urządzeniu.
+- Domyślny „Motyw Home Assistant”: dopasowanie kolorów i trybu jasnego/ciemnego do HA. Menu motywu na górnej belce pozwala też wybrać ręcznie tryb jasny lub ciemny i zapamiętuje wybór na urządzeniu.
 
 - Skanowanie kodu aparatem i odczyt ze zdjęcia, bez wysyłania zdjęć do zewnętrznych usług.
 - Rozpoznawanie formatu kodu oraz zapis jego treści z zachowaniem zer na początku.
@@ -67,6 +67,14 @@ UPC-E oraz GS1 DataBar nie są obecnie obsługiwane. Warianty GS1, dane binarne 
 Kod odtwarzamy z odczytanej treści, nie ze zdjęcia papieru. Bardzo długi kod może wymagać obrócenia telefonu. Skuteczność skanowania zależy od czytnika przy kasie; starsze czytniki laserowe mogą nie odczytać ekranu. Regulamin sklepu może wymagać oryginału papierowego. Przetestuj pierwszy kupon w danym sklepie, zanim zrezygnujesz z noszenia papieru.
 
 Aplikacja potrzebuje połączenia z Home Assistant podczas używania; nie jest portfelem offline poza zasięgiem serwera. Dostęp poza domem wymaga istniejącego zdalnego dostępu do Home Assistant, np. VPN lub Home Assistant Cloud. Nie otwieraj bezpośrednio portu serwera aplikacji do internetu.
+
+## Motyw aplikacji
+
+Domyślnie kupON używa opcji **Motyw Home Assistant**. Odczytuje kolory z osadzającego go interfejsu HA: tło, karty, tekst, obramowania i akcenty. Zmiana motywu HA jest odwzorowywana automatycznie, bez odświeżania kupON. Integracja odczytuje wyłącznie style strony nadrzędnej; nie wymaga tokena ani dostępu do API HA.
+
+Pod ikoną palety na górnej belce można wybrać **Motyw Home Assistant**, **Ciemny** lub **Jasny**. Wybór jest zapamiętywany osobno na każdym urządzeniu. Nowy tryb HA jest domyślny również dla wcześniejszych instalacji, dopóki użytkownik nie wybierze trybu w nowym menu.
+
+Automatyczne dopasowanie działa podczas osadzenia przez standardowy Ingress, gdy przeglądarka pozwala odczytać style HA z tej samej domeny. Przy otwarciu aplikacji samodzielnie, niepełnym motywie lub blokadzie dostępu do strony nadrzędnej używany jest zapasowy tryb ciemny. Ręczne motywy działają również wtedy. Kod przy kasie zawsze zachowuje białe tło i czarne kreski.
 
 ## Kopie zapasowe
 

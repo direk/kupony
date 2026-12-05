@@ -1,4 +1,4 @@
-# kupON 0.0.4
+# kupON 0.0.5
 
 Aplikacja dla Home Assistant OS: lokalny portfel papierowych kuponów, skanowanie kodów aparatem lub ze zdjęcia i wyświetlanie ich przy kasie.
 
